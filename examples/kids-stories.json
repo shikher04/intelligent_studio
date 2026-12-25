@@ -1,0 +1,81 @@
+{
+  "channel": {
+    "name": "My Kids Story Channel",
+    "tagline": "",
+    "niche": "bedtime stories and gentle science for children",
+    "owner": "",
+    "audience": "children aged 4 to 9 and their parents",
+    "tone": "gentle, playful, short sentences, no scary moments",
+    "voice_language": "en",
+    "text_language": "en",
+    "platforms": [
+      "youtube"
+    ]
+  },
+  "brand": {
+    "art_style": "Soft watercolour children's book illustration, warm light, rounded friendly characters",
+    "on_screen_text": "large rounded font, high contrast",
+    "thumbnail": {
+      "background": "warm watercolour sky",
+      "accent_colour": "#FF8C42",
+      "font": "Baloo 2",
+      "title_words": "2-4"
+    }
+  },
+  "content_rules": [
+    "Nothing frightening, violent or unsafe to copy.",
+    "Facts in science stories must be correct and simple.",
+    "No real people, brands or known cartoon characters."
+  ],
+  "visual_rules": [
+    "Keep each character's description word for word in every shot.",
+    "Bright, calm scenes; no dark shadows."
+  ],
+  "visual_mode": "stills",
+  "stages": {
+    "disabled": [
+      "seo",
+      "reels"
+    ]
+  },
+  "voice": {
+    "provider": "elevenlabs",
+    "tool": "creative_generate_speech",
+    "voice_name": "a gentle storyteller voice",
+    "voice_id": "",
+    "model_id": "",
+    "generations_count": 1,
+    "monthly_characters": 10000,
+    "spell_out_numbers": false
+  },
+  "image": {
+    "provider": "leonardo",
+    "model": "auto-preset",
+    "width": 1344,
+    "height": 768,
+    "prompt_prefix": "Soft watercolour children's book illustration, warm light, rounded friendly characters.",
+    "prompt_suffix": "Full-frame 16:9 picture, no text, no letters, no logos.",
+    "cost_quoted": 20,
+    "cost_expected": 8
+  },
+  "clip": {
+    "provider": "leonardo",
+    "cost_per_second": 15
+  },
+  "editor": {
+    "provider": "ffmpeg"
+  },
+  "thumbnail": {
+    "provider": "canva",
+    "width": 1280,
+    "height": 720
+  },
+  "batch_size": 6,
+  "default_shot_seconds": 7,
+  "download_hosts": [
+    "leonardo.ai",
+    "elevenlabs.io",
+    "elevenlabsusercontent.com",
+    "canva.com"
+  ]
+}

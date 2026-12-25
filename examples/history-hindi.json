@@ -1,0 +1,103 @@
+{
+  "channel": {
+    "name": "My History Channel",
+    "tagline": "",
+    "niche": "Indian history and the stories behind famous brands",
+    "owner": "",
+    "audience": "curious viewers aged 10 to 40, including students",
+    "tone": "warm campfire storyteller, words a 10-year-old knows, no jargon",
+    "voice_language": "hi",
+    "text_language": "en",
+    "platforms": [
+      "youtube",
+      "instagram"
+    ]
+  },
+  "brand": {
+    "art_style": "Comic book graphic novel illustration, hand-drawn, bold ink outlines, flat rich colours, halftone shading",
+    "on_screen_text": "gold or cream serif with a dark shadow",
+    "thumbnail": {
+      "background": "aged parchment texture",
+      "accent_colour": "#D4A947",
+      "font": "Cinzel or Trajan",
+      "icon": "scroll in one corner",
+      "title_words": "3-5"
+    }
+  },
+  "content_rules": [
+    "No invented facts: every claim that carries the story needs two independent sources.",
+    "A claim with one source is worded 'reportedly'.",
+    "No AI-made faces of real people: silhouettes or from behind only.",
+    "No text, numbers or logos inside generated pictures; add them in editing."
+  ],
+  "visual_rules": [
+    "In every Indian scene, say who the people are and what they wear, and name Indian trees or buildings. Left unsaid, the AI draws Europeans.",
+    "Check each scene against its year: clothes, vehicles, screens, buildings.",
+    "Coins, gauges, ledgers, maps and signs come back with gibberish. Use plain shapes or another object.",
+    "Never circle a person seen from behind: the AI invents a face."
+  ],
+  "visual_mode": "clips",
+  "stages": {
+    "disabled": []
+  },
+  "voice": {
+    "provider": "elevenlabs",
+    "tool": "creative_generate_speech",
+    "voice_name": "a warm Hindi storyteller voice",
+    "voice_id": "",
+    "model_id": "eleven_v4",
+    "generations_count": 1,
+    "monthly_characters": 10000,
+    "spell_out_numbers": true
+  },
+  "image": {
+    "provider": "leonardo",
+    "model": "auto-preset",
+    "width": 1344,
+    "height": 768,
+    "style_id": "556c1ee5-ec38-42e8-955a-1e82dad0ffa1",
+    "style_name": "None",
+    "prompt_prefix": "Comic book graphic novel illustration, hand-drawn, bold ink outlines, flat rich colours, halftone shading.",
+    "prompt_suffix": "Full-frame 16:9 picture filled to every edge, clean unsigned corners, no text, no letters, no logos.",
+    "cost_quoted": 20,
+    "cost_expected": 8
+  },
+  "clip": {
+    "provider": "leonardo",
+    "model": "auto-preset-video",
+    "width": 1344,
+    "height": 768,
+    "min_seconds": 5,
+    "max_seconds": 15,
+    "cost_per_second": 15,
+    "prompt_suffix": "Keep the comic book graphic novel style unchanged. No text.",
+    "camera_styles": {
+      "Dolly In": "3b53218e-f18f-4777-86c6-e18a6fcf9d02",
+      "Dolly Out": "5a1f32ee-b77b-4d8c-9db3-8ba7709d02d7",
+      "Dolly Left": "ac70f097-9eea-4462-acf8-f6b07f5d5734",
+      "Dolly Right": "61fd9213-3fdf-44de-b532-9b33094892a8",
+      "Orbit Left": "ef520b21-fe63-47e6-ab0d-6e64e7c9b648",
+      "Orbit Right": "29b4c9cb-4945-488b-80a4-c2cc179e5204",
+      "Crane Up": "9f30d4e7-963c-41c2-b88a-da724e893b98",
+      "Tilt Up": "8adb72d2-ae01-4ea5-a25b-9c1466636f19",
+      "Handheld": "9b1562fa-bcc1-4d27-80c8-295481117df1"
+    }
+  },
+  "editor": {
+    "provider": "ffmpeg"
+  },
+  "thumbnail": {
+    "provider": "canva",
+    "width": 1280,
+    "height": 720
+  },
+  "batch_size": 6,
+  "default_shot_seconds": 6,
+  "auto_remakes_per_episode": 20,
+  "download_hosts": [
+    "leonardo.ai",
+    "elevenlabs.io",
+    "elevenlabsusercontent.com",
+    "canva.com"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "channel": {
+    "name": "My Explainer Channel",
+    "tagline": "",
+    "niche": "personal finance explained simply",
+    "owner": "",
+    "audience": "young working adults",
+    "tone": "friendly, clear, one idea at a time, real-life examples",
+    "voice_language": "en",
+    "text_language": "en",
+    "platforms": [
+      "youtube"
+    ]
+  },
+  "brand": {
+    "art_style": "Clean flat vector illustration, soft pastel colours, simple shapes",
+    "on_screen_text": "bold white sans-serif on a dark band",
+    "thumbnail": {
+      "background": "solid bright colour",
+      "accent_colour": "#FFD23F",
+      "font": "Montserrat ExtraBold",
+      "title_words": "2-4"
+    }
+  },
+  "content_rules": [
+    "Use current figures and say the year they are from.",
+    "No personal financial advice: explain options, never tell viewers what to buy.",
+    "No text inside generated pictures; add numbers in editing."
+  ],
+  "visual_rules": [
+    "One clear object or character per picture.",
+    "Keep the same main character description word for word in every shot."
+  ],
+  "visual_mode": "stills",
+  "stages": {
+    "disabled": [
+      "reels"
+    ]
+  },
+  "voice": {
+    "provider": "manual",
+    "website": "any text-to-speech site, or record yourself",
+    "voice_name": "",
+    "generations_count": 1,
+    "monthly_characters": 0,
+    "spell_out_numbers": false
+  },
+  "image": {
+    "provider": "manual",
+    "website": "any image generator",
+    "width": 1344,
+    "height": 768,
+    "prompt_prefix": "Clean flat vector illustration, soft pastel colours, simple shapes.",
+    "prompt_suffix": "Full-frame 16:9 picture, no text, no letters, no logos.",
+    "cost_quoted": 0,
+    "cost_expected": 0
+  },
+  "clip": {
+    "provider": "manual",
+    "min_seconds": 4,
+    "max_seconds": 10,
+    "cost_per_second": 0
+  },
+  "editor": {
+    "provider": "ffmpeg"
+  },
+  "thumbnail": {
+    "provider": "manual",
+    "width": 1280,
+    "height": 720
+  },
+  "batch_size": 6,
+  "default_shot_seconds": 6,
+  "download_hosts": []
+}

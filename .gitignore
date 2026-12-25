@@ -1,0 +1,15 @@
+# Your channel's own settings and episodes stay on your computer.
+studio.json
+episodes/*
+!episodes/.gitkeep
+# Copies made by install-skills
+.claude/skills/
+.claude/agents/
+.agents/skills/
+# Python and system files
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.tmp
+*.part
