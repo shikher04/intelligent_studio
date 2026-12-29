@@ -65,6 +65,17 @@ You choose during setup, and can change later.
 
 Manual mode works everywhere: it's slower, but you never need an API key.
 
+### Free or paid, for each episode
+
+If you use a paid voice or picture tool, the assistant asks at the start of every episode whether to use it or the free route. You choose separately for voice and pictures:
+
+| | Free | Paid |
+|---|---|---|
+| Voice | Kokoro, made on your own computer | your voice tool, e.g. ElevenLabs |
+| Pictures | real photos from Wikimedia Commons and Unsplash, with slow camera moves | your picture tool, e.g. Leonardo |
+
+Free photos suit subjects that were really photographed. You approve the list of photos before anything is downloaded, and the credits go into the video description. The free voice needs a one-time download (about 350 MB); say "install the free voice".
+
 ---
 
 ## The steps
@@ -101,7 +112,7 @@ Starting points live in `examples/`: Hindi history storytelling, English explain
 
 ## Costs
 
-The studio itself is free. You pay only for the tools you choose (for example an ElevenLabs or Leonardo plan). Before any paid step the assistant shows the cost, and after you approve the shot plan it will not go over that budget without asking you again.
+The studio itself is free, and so is the free route above. You pay only for the tools you choose (for example an ElevenLabs or Leonardo plan). Before any paid step the assistant shows the cost, and after you approve the shot plan it will not go over that budget without asking you again.
 
 ---
 

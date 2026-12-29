@@ -18,6 +18,7 @@ Stage 7, step `seo`. Read `01-facts.md`, the approved script, `final/thumbnail.p
 - 2-3 sentence summary first (it shows in search), then a line in the voiceover language if different.
 - Chapters, one per major beat, first at 0:00, at least 3, each at least 10 seconds. Each timestamp on its own line.
 - Natural keywords (names, places, terms of the niche), no stuffing. Links to the previous and next episode and the playlist.
+- If the episode has `photos/CREDITS.txt`, end with "Photos:" and one line per photo: photographer, licence, link. CC BY photos require it.
 - Nothing that oversells or contradicts `01-facts.md`.
 
 ## Tags

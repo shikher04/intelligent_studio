@@ -32,6 +32,8 @@ The engine keeps this safe: `start --agent` claims a step for one agent, every c
 | `studio/agents/*.md` | Step-worker, fact-checker and fresh-eyes reviewers (pictures, sound). |
 | `episodes/<ep>/manifest.json` | Step states, which agent holds each step, approvals with the owner's words, credit cap. |
 | `episodes/<ep>/generations.json` | Every paid generation: ID, cost, result link. |
+| `episodes/<ep>/photos.json` | Free pictures only: every photo's source page, photographer, licence and crop. |
+| `studio/free_voice.py` | Runs the free voice inside its own Python environment, so the engine stays dependency-free. |
 | `episodes/<ep>/decisions.md` | Small choices the agent made without asking. |
 
 ## A step's life
@@ -49,4 +51,6 @@ Each scene's audio length decides how many shots it needs and how long each clip
 - Approvals need the owner's own words (`--said`).
 - Budget: approving the shot plan fixes a credit cap; `next-batch` refuses to go over it.
 - One remake per image for a clear fault, a limit per episode, and never an unasked paid clip or voice remake.
+- Free or paid: `voice_sample` and `shots` stay locked until the owner chooses, and `next-batch` refuses to print paid requests in a free part.
+- Photos only from the sites and licences listed in `photos.sites`.
 - Downloads only over https from hosts listed in `download_hosts`.

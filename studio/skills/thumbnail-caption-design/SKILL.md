@@ -26,7 +26,7 @@ Stage 6, step `thumbnail`. It can run any time after the images are approved. Wr
 
 ## Making it
 
-1. **Background:** reuse the strongest picture of the episode; it is already paid for. A new generated picture costs credits, so ask first.
+1. **Background:** reuse the strongest picture of the episode; it is already paid for. In a free-pictures episode, use one from `images/Photo_*.jpg`. A new generated picture costs credits, so ask first.
 2. By `thumbnail.provider`:
    - **canva:** upload the background, create a design at the right size, add the title and brand elements as editable text and shapes. Make 2 versions with different titles. Keep one design as the series template and copy it for each episode.
    - **manual / other:** write the concept below and give the owner the background file and exact text, colour and font. They build it in any editor.

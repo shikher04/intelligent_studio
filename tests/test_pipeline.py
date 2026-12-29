@@ -223,6 +223,7 @@ class LeonardoClips(unittest.TestCase):
             s.run("config", "set", "voice.spell_out_numbers", "false")
             s.run("new", "Ep1", "--title", "Test", "--lang", "en")
             s.through_script()
+            s.run("choose", "Ep1", "--voice", "paid", "--pictures", "paid", "--said", "use my own tools")
             s.run("start", "Ep1", "voice_sample")
             s.run("voice-plan", "Ep1")
             s.tone("audio/Voice_01.mp3", 13.3)
@@ -339,6 +340,131 @@ class ParallelBranches(unittest.TestCase):
             s.run("start", "Ep1", "sound", "--agent", "sound")
         finally:
             s.close()
+
+
+class FreeOrPaid(unittest.TestCase):
+    def setUp(self):
+        self.s = Studio()
+
+    def tearDown(self):
+        self.s.close()
+
+    def paid_channel(self):
+        self.s.run("setup", "--preset", "history-hindi", "--yes")
+        self.s.run("config", "set", "channel.owner", "Asha")
+        self.s.run("config", "set", "voice.spell_out_numbers", "false")
+        self.s.run("new", "Ep1", "--title", "Test", "--lang", "en")
+
+    def test_paid_channel_must_choose_and_free_never_prints_a_paid_request(self):
+        s = self.s
+        self.paid_channel()
+        s.through_script()
+        self.assertIn("ASK ASHA: free or paid voice", s.run("status", "Ep1"))
+        item = json.loads(s.run("ready"))["can_run"][0]
+        self.assertEqual((item["step"], item["ask_owner"], item["worker_ok"]), ("voice_sample", "free or paid voice", False))
+        self.assertIn("has not chosen free or paid voice", s.run("start", "Ep1", "voice_sample", ok=False))
+        self.assertIn("own words", s.run("choose", "Ep1", "--voice", "free", "--said", " ", ok=False))
+        s.run("choose", "Ep1", "--voice", "free", "--said", "free voice please")
+        self.assertIn("audio/FreeVoice_01.mp3", s.run("start", "Ep1", "voice_sample"))
+        s.run("voice-plan", "Ep1")
+        self.assertIn("Run free-voice instead", s.run("next-batch", "Ep1", "voice", ok=False))
+
+    def test_changing_the_choice_needs_a_reopen_and_a_new_plan(self):
+        s = self.s
+        self.paid_channel()
+        s.through_script()
+        s.run("choose", "Ep1", "--voice", "free", "--said", "free")
+        s.run("start", "Ep1", "voice_sample")
+        s.run("voice-plan", "Ep1")
+        self.assertIn("Reopen 'voice_sample' first", s.run("choose", "Ep1", "--voice", "paid", "--said", "paid", ok=False))
+        s.run("reopen", "Ep1", "voice_sample", "--why", "paid voice")
+        s.run("choose", "Ep1", "--voice", "paid", "--said", "paid")
+        s.run("start", "Ep1", "voice_sample")
+        self.assertIn("Run voice-plan again", s.run("next-batch", "Ep1", "voice", ok=False))
+        s.run("voice-plan", "Ep1")
+        self.assertEqual(s.json("next-batch", "Ep1", "voice")["batch"][0]["save_as"], "audio/Voice_01.mp3")
+
+    def test_manual_channels_and_older_episodes_are_not_asked(self):
+        s = self.s
+        s.run("setup", "--preset", "explainer-english", "--yes")
+        s.run("new", "Ep1", "--title", "Bread")
+        s.through_script()
+        s.run("start", "Ep1", "voice_sample")
+        s.run("config", "set", "voice.provider", "elevenlabs")
+        self.assertNotIn("NOT CHOSEN", s.run("status", "Ep1"))
+
+    def test_free_voice_text_is_cut_at_tags(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("free_voice", os.path.join(REPO, "studio", "free_voice.py"))
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        self.assertEqual(list(mod.pieces("One. [pause] Two. [slowly] Three. [whisper] Four.", 0.6, 0.25)),
+                         [("One.", False, 0.0), ("Two.", False, 0.6), ("Three.", True, 0.25), ("Four.", False, 0.0)])
+
+    @unittest.skipUnless(HAVE_FFMPEG, "needs ffmpeg")
+    def test_free_episode_to_rough_cut(self):
+        """The voice engine itself is not installed in tests: tones stand in for its files."""
+        s = self.s
+        self.paid_channel()
+        s.through_script()
+        s.run("choose", "Ep1", "--voice", "free", "--pictures", "free", "--said", "all free")
+        s.run("start", "Ep1", "voice_sample")
+        s.run("voice-plan", "Ep1")
+        s.tone("audio/FreeVoice_01.mp3", 7.4)
+        s.approve("voice_sample")
+        s.run("start", "Ep1", "voice")
+        s.tone("audio/FreeVoice_02.mp3", 6.2)
+        s.run("timings", "Ep1")
+        s.write("audio/music-cues.md", "x")
+        s.approve("voice")
+
+        s.run("start", "Ep1", "shots")
+        self.assertIn("photos to find, 0 credits", s.run("compare", "Ep1"))
+        s.run("plan-shots", "Ep1", "--seconds", "6")
+        data = s.read("03-shot-list.json")
+        self.assertEqual({x["source"] for x in data["shots"]}, {"photo"})
+        for x in data["shots"]:
+            x["prompt"] = "a loaf of bread"
+        s.write("03-image-prompts.md", "x")
+        s.write("reviews/prompts.json", {x["id"]: {"verdict": "pass"} for x in data["shots"]})
+        for field, bad, message in (("source", "ai", "source must be photo"), ("camera", "Orbit Left", "a photo can only move")):
+            good = data["shots"][0][field]; data["shots"][0][field] = bad
+            s.write("03-shot-list.json", data)
+            self.assertIn(message, s.run("submit", "Ep1", "shots", ok=False))
+            data["shots"][0][field] = good
+        moves = ["Dolly In", "Dolly Left", "Tilt Up", "Pan Right"]
+        for i, x in enumerate(data["shots"]):
+            x["camera"] = moves[i % 4]
+        s.write("03-shot-list.json", data)
+        s.write("reviews/prompts.json", {x["id"]: {"verdict": "pass"} for x in data["shots"]})
+        s.approve("shots")
+
+        self.assertIn("free-photo-assets", s.run("start", "Ep1", "images"))
+        self.assertIn("photo-clips", s.run("next-batch", "Ep1", "image", ok=False))
+        s.picture("download.jpg")
+        page = "https://unsplash.com/photos/bread-abc"
+        add = lambda sid, page, licence, *more, ok=True: s.run("photo", "Ep1", sid, "--file", s.ep("download.jpg"), "--page", page,
+                                                                "--by", "A. Baker", "--licence", licence, *more, ok=ok)
+        self.assertIn("own page", add("1A", "https://example.com/x", "Unsplash License", ok=False))
+        self.assertIn("own page", add("1A", "https://unsplash.com.evil.com/photos/x", "Unsplash License", ok=False))
+        self.assertIn("not allowed", add("1A", "https://commons.wikimedia.org/wiki/File:Bread.jpg", "CC BY-SA 4.0", ok=False))
+        self.assertIn("pixels wide", add("1A", page, "Unsplash License", "--zoom", "3", ok=False))
+        for x in data["shots"]:
+            add(x["id"], page, "Unsplash License", "--focus", "0.2,0.8")
+        with open(s.ep("photos", "CREDITS.txt"), encoding="utf-8") as f:
+            self.assertIn("1A: A. Baker, Unsplash License, " + page, f.read())
+        s.write("reviews/images.json", {x["id"]: {"verdict": "pass"} for x in data["shots"]})
+        s.approve("images")
+
+        s.run("start", "Ep1", "clips")
+        self.assertIn("PhotoClip_1A.mp4 is missing", s.run("submit", "Ep1", "clips", ok=False))
+        self.assertEqual(s.run("photo-clips", "Ep1").count("saved"), len(data["shots"]))
+        self.assertEqual(s.run("photo-clips", "Ep1").count("saved"), 0)
+        s.write("reviews/clips.json", {x["id"]: {"verdict": "pass"} for x in data["shots"]})
+        s.approve("clips")
+        s.run("start", "Ep1", "rough_cut")
+        s.run("assemble", "Ep1")
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", s.ep("final", "rough_cut.mp4")], capture_output=True, text=True)
+        self.assertAlmostEqual(float(r.stdout), 13.6, delta=0.3)
 
 
 if __name__ == "__main__":

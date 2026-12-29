@@ -15,6 +15,21 @@ Each tool is chosen in `studio.json`: `voice.provider`, `image.provider`, `clip.
 - **`other`**: any service your agent can call. `next-batch` prints a neutral request (prompt, size, seconds, start image, camera, model). The agent maps those fields onto its tool. Put the tool's name in `tool` and its prices in the cost fields.
 - **`manual`**: a person makes the file on any website. `next-batch` prints the prompt and a `save_as` file name. Save the file there and record it: `record <ep> image 1A --status complete --generation-id manual`.
 
+## The free route
+
+Chosen per episode with `choose`, not in `studio.json`. It works next to any provider above.
+
+| Setting | Meaning |
+|---|---|
+| `free_voice.voices` | Kokoro voice name and language code for each voiceover language. |
+| `free_voice.speed`, `slow_speed`, `pause`, `lufs` | Pace, the pace after `[BUILD SLOWLY]`, seconds of silence for `[PAUSE]`, and loudness. |
+| `free_voice.home` | Where the voice engine and model are kept (outside the studio folder). |
+| `photos.sites` | Allowed photo sites, the start of a photo page's address, and the licences accepted from each. |
+| `photos.look` | The ffmpeg filter that gives every photo one colour tone. Empty for none. |
+| `photos.min_width` | Smallest accepted width in pixels after cropping. |
+
+Kokoro and its Python packages are separate projects with their own licences, downloaded by `free-setup`; they are not part of this repository.
+
 ## Prices
 
 | Setting | Meaning |

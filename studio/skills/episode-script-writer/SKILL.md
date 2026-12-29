@@ -13,6 +13,7 @@ Two steps with an approval after each: `angle`, then `script`. Read `studio.json
 - Topic, and the playlist or series
 - Target length (most explainers and stories run 5 to 10 minutes)
 - Voiceover language, if different from `channel.voice_language`
+- Free or paid, for the voice and for the pictures, if `status` shows NOT CHOSEN (the table is in `studio-orchestrator`). Record it with `choose`
 - Which beats to cover. Offer a checklist that fits the niche, for example:
   - a company or product: the idea, the plan, building it, marketing, sales, what went wrong, the money, what it means today
   - history: the setting, the people, the conflict, the turning point, the aftermath

@@ -61,7 +61,7 @@ Before you submit `shots`, `images` or `clips`, get a review from the `quality-r
 1. For images and clips, run `review-sheet <episode> images` (or `clips`). It prints which shot is in which row.
 2. Give the reviewer the episode folder, what to review, and that list.
 3. `fix` on a prompt: correct it. `fix` on an image: remake it through `doubt-clearer`. Then `review-sheet ... --only 3D,7C` and have only those reviewed again.
-4. `fix` on a clip: note a free edit with `issue` for assembly, then set the verdict to `accepted`. If only a paid remake helps, set it to `ask`.
+4. `fix` on a photo or photo clip: change it and make it again, it is free. `fix` on a paid clip: note a free edit with `issue` for assembly, then set the verdict to `accepted`. If only a paid remake helps, set it to `ask`.
 5. A fault left after its one remake: set the verdict to `accepted`. It is listed for the owner at the approval.
 6. `submit` prints what is left. Show those lines only, worst first, at most 5, with your pick and the cost.
 
@@ -80,11 +80,29 @@ Before you submit `sound`, the `sound-reviewer` checks `audio/sound-plan.json` t
 
 `new Episode_01_Short_Name --title "Working title" --playlist "Series name"` (the voiceover language comes from `studio.json`; add `--lang xx` to override). Then run the `angle` step.
 
+## Free or paid
+
+When the channel has its own voice or picture tool, the owner chooses for every episode, separately for voice and pictures. Ask both together, once, with the intake questions. Never choose for them, and never carry over the last episode's choice. (With `manual` tools there is nothing to pay, so the studio does not ask; the free route is still there with `choose`.)
+
+| | Free | Paid (the channel's own tools) |
+|---|---|---|
+| Voice | Kokoro on this computer. No limit, plainer voice | The voice in `studio.json` |
+| Pictures | Real photos with a slow camera move. Best when photos of the subject exist | Made to order in the channel's art style. Best for old, imagined or very specific scenes |
+
+Offer the four combinations and say in one line which suits this story. Then record their words:
+
+`choose <episode> --voice free --pictures paid --said "<their exact words>"`
+
+- `voice_sample` is locked until voice is chosen, and `shots` until pictures are chosen.
+- To change later: `reopen` the step it names, `choose` again, then `voice-plan` or `plan-shots`. Free and paid files have different names, so nothing paid for is overwritten.
+- `start` names the right skill for the choice. Follow that one.
+- The first free voice needs `free-setup` once (about 350 MB). Tell the owner the size first. `doctor` says if it is installed.
+
 ## Money
 
 - Before a step that spends, read the live balance where a tool gives one (for example ElevenLabs `account_get_usage`). Where it does not, ask the owner to read it in the app.
 - Approving `shots` fixes the picture credit cap for the episode. `next-batch` refuses to go over it. Use `--over-budget-ok` only after the owner agrees to the new figure.
-- Nothing that spends runs before its gate is open and the owner has seen the cost. A failed or unwanted paid generation is never repeated without asking.
+- Nothing that spends runs before its gate is open and the owner has seen the cost. A failed or unwanted paid generation is never repeated without asking. Never use a paid tool in the free part of an episode.
 
 ## Tools (from studio.json)
 

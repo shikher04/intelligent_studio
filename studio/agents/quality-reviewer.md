@@ -24,6 +24,8 @@ For images and clips, open every sheet in `reviews/`. The list that comes with t
 
 For `prompts`, find what will go wrong before it is paid for: a scene that never says who the people are or what they wear, words that invite writing (signs, coins, ledgers, gauges, maps), a camera circling a person seen from behind, "the same as" another shot, or things named only to be avoided.
 
+**Free pictures:** if a shot's `source` is `photo`, it is a real photo; read `photos.json` too. Judge its look against the other photos, not `brand.art_style`. A real person's face is fine only if the photo truly is that person. A photo from the wrong place or period that viewers would take as the real one is a `fix`. Old lettering that belongs in the scene is fine; modern signs, cars and wires are a `fix`. Swapping or cropping a photo is free.
+
 ## Verdicts
 - `pass`: fine, or a flaw nobody will notice.
 - `fix`: a clear fault. Give the exact better wording, or a free edit.

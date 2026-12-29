@@ -10,7 +10,7 @@ First time:   python3 studio/pipeline.py setup
 Every time:   python3 studio/pipeline.py status
 All commands: python3 studio/pipeline.py -h
 """
-import argparse, contextlib, copy, datetime, glob, json, math, os, re, shutil, subprocess, sys, tempfile
+import argparse, contextlib, copy, datetime, glob, hashlib, json, math, os, re, shutil, struct, subprocess, sys, tempfile
 import urllib.request
 from urllib.parse import urlparse
 
@@ -80,6 +80,17 @@ DEFAULTS = {
     "thumbnail": {"provider": "manual", "width": 1280, "height": 720},
     "sound": {"licences": ["Pixabay Content License", "YouTube Audio Library", "CC0", "Supplied by owner"],
               "sites": ["pixabay.com", "studio.youtube.com", "freesound.org"]},
+    "free_voice": {"home": "~/.episode-studio/free-voice", "packages": ["kokoro-onnx==0.7.0", "soundfile"],
+                   "models_url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/",
+                   "models": {"kokoro-v1.0.onnx": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+                              "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"},
+                   "voices": {"en": {"voice": "bm_george", "lang": "en-gb"}, "hi": {"voice": "hm_omega", "lang": "hi"},
+                              "es": {"voice": "em_alex", "lang": "es"}, "fr": {"voice": "ff_siwis", "lang": "fr-fr"},
+                              "it": {"voice": "im_nicola", "lang": "it"}, "pt": {"voice": "pm_alex", "lang": "pt-br"}},
+                   "speed": 0.95, "slow_speed": 0.85, "pause": 0.6, "breath": 0.25, "lufs": -20},
+    "photos": {"min_width": 1000, "look": "eq=saturation=0.55,colorbalance=rs=.05:bs=-.07:rm=.06:bm=-.08",
+               "sites": {"unsplash.com": {"path": "/photos/", "licences": ["Unsplash License"]},
+                         "commons.wikimedia.org": {"path": "/wiki/File:", "licences": ["Public domain", "CC0", "CC BY", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0"]}}},
     "batch_size": 6,
     "default_shot_seconds": 6,
     "auto_remakes_per_episode": 20,
@@ -115,6 +126,7 @@ def read_config():
 CFG = read_config()
 STEPS = load(os.path.join(STUDIO, "stages.json"))["steps"]
 BY_ID = {s["id"]: s for s in STEPS}
+CHOICES = {"voice": "voice_sample", "pictures": "shots"}  # what the owner chooses free or paid, and the step that needs the answer
 OWNER = CFG["channel"].get("owner") or "the owner"
 OWNER_UP = OWNER.upper()
 STILLS = CFG.get("visual_mode") == "stills"
@@ -160,15 +172,34 @@ class Episode:
     def blockers(self, sid):
         return [n for n in BY_ID[sid]["needs"] if n in BY_ID and self.state(n)["status"] not in ("approved", "skipped")]
 
+    def mode(self, what):
+        """'free', or 'paid' for the channel's own tools. None: the owner still has to choose. Older episodes are 'paid'."""
+        return self.m["choices"].get(what, "paid")
+
+    def skill(self, sid):
+        s = BY_ID[sid]
+        return s["free_skill"] if s.get("free_skill") and self.mode("pictures") == "free" else s["skill"]
+
+    def unchosen(self, sid):
+        return next((w for w, first in CHOICES.items() if first == sid and self.mode(w) is None), None)
+
     def require_open(self, sid):
         if sid in DISABLED:
             die(f"'{sid}' is turned off for this channel (studio.json).")
         b = self.blockers(sid)
         if b:
             die(f"'{sid}' is locked. {OWNER} has not approved: {', '.join(b)}")
+        w = self.unchosen(sid)
+        if w:
+            die(f"{OWNER} has not chosen free or paid {w} yet. Ask, then run: {CMD} choose {self.name} --{w} free|paid --said \"...\"")
 
     def files(self, sid):
-        return [w.replace("{lang}", self.m["language"]) for w in BY_ID[sid]["writes"]]
+        out = [w.replace("{lang}", self.m["language"]) for w in BY_ID[sid]["writes"]]
+        if self.mode("voice") == "free":
+            out = [w.replace("audio/Voice_", "audio/FreeVoice_") for w in out]
+        if self.mode("pictures") == "free":
+            out = [w.replace("generations.json", "photos.json") for w in out]
+        return out
 
     def gens(self):
         return load(self.p("generations.json"), {"items": {}})
@@ -302,6 +333,10 @@ def cmd_config(a):
 
 
 # ---------- state and gates ----------
+def tool_of(what):
+    """The channel's own tool. With manual tools there is nothing to pay, so the owner is not asked free or paid."""
+    return CFG["voice" if what == "voice" else "image"]["provider"]
+
 def cmd_new(a):
     need_config()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", a.name):
@@ -316,13 +351,14 @@ def cmd_new(a):
         os.makedirs(os.path.join(d, sub))
     save(os.path.join(d, "manifest.json"), {
         "episode": a.name, "title": a.title, "playlist": a.playlist, "language": lang,
-        "created": now(), "choices": {}, "open_issues": [],
+        "created": now(), "choices": {w: None for w in CHOICES if tool_of(w) != "manual"}, "open_issues": [],
         "steps": {s["id"]: {"status": "not_started"} for s in STEPS}})
     print(f"Created episodes/{a.name}")
     show(Episode(a.name))
 
 def show(ep):
     print(f"\n{ep.name}: {ep.m['title']}  (voiceover: {ep.m['language']}, pictures: {'stills' if STILLS else 'clips'})")
+    print("  " + " | ".join(f"{w}: " + {"free": "free", "paid": f"own tool ({tool_of(w)})", None: "NOT CHOSEN"}[ep.mode(w)] for w in CHOICES))
     last = None
     for s in STEPS:
         st = ep.state(s["id"])["status"]
@@ -338,8 +374,11 @@ def show(ep):
     for s in waiting:
         print(f"\nWAITING FOR {OWNER_UP}: {s['id']} - {s['approve']}")
     for s in ready:
+        if ep.unchosen(s["id"]):
+            print(f"\nASK {OWNER_UP}: free or paid {ep.unchosen(s['id'])}? Step {s['id']} waits for the answer")
+            continue
         note = ep.state(s["id"]).get("note")
-        print(f"\nCAN RUN: {s['id']} with skill {s['skill'] or '(manual)'}" + (f"  | asked for: {note}" if note else ""))
+        print(f"\nCAN RUN: {s['id']} with skill {ep.skill(s['id']) or '(manual)'}" + (f"  | asked for: {note}" if note else ""))
     sp = spend(ep)
     cap = ep.m.get("credit_cap")
     print(f"\nPicture credits recorded: {sp['visual']}" + (f" of {cap} approved" if cap else "") +
@@ -388,8 +427,9 @@ def ready_steps():
         for s in STEPS:
             st = ep.state(s["id"])
             if st["status"] in ("not_started", "in_progress", "changes_requested", "stale") and not ep.blockers(s["id"]):
-                out.append({"episode": n, "step": s["id"], "skill": s["skill"], "role": s.get("role", "producer"),
-                            "spends": s.get("spends", ""), "worker_ok": bool(s["skill"]) and not s.get("spends"),
+                out.append({"episode": n, "step": s["id"], "skill": ep.skill(s["id"]), "role": s.get("role", "producer"),
+                            "spends": s.get("spends", ""), "worker_ok": bool(s["skill"]) and not s.get("spends") and not ep.unchosen(s["id"]),
+                            "ask_owner": f"free or paid {ep.unchosen(s['id'])}" if ep.unchosen(s["id"]) else "",
                             "claimed_by": st.get("claimed_by", ""), "note": st.get("note", "")})
     return out
 
@@ -404,13 +444,13 @@ def cmd_ready(a):
                      indent=2, ensure_ascii=False))
 
 def cmd_start(a):
-    ep = Episode(a.episode); s = step(a.step); ep.require_open(a.step)
+    ep = Episode(a.episode); step(a.step); ep.require_open(a.step)
     st = ep.state(a.step)
     if st["status"] == "approved":
         die(f"'{a.step}' is already approved. Use reopen if it has to change.")
     claim(ep, a.step, a.agent or "producer", a.force)
     st.update(status="in_progress", started=now()); ep.save()
-    print(f"Started {a.step}. Skill: {s['skill'] or 'manual'}. Must write: {', '.join(ep.files(a.step))}")
+    print(f"Started {a.step}. Skill: {ep.skill(a.step) or 'manual'}. Must write: {', '.join(ep.files(a.step))}")
 
 def cmd_submit(a):
     ep = Episode(a.episode); s = step(a.step); ep.require_open(a.step)
@@ -464,6 +504,25 @@ def mark_stale(ep, sid):
             if s["id"] not in DISABLED and ep.state(s["id"])["status"] != "not_started":
                 ep.state(s["id"])["status"] = "stale"; hit.append(s["id"])
     return hit
+
+def cmd_choose(a):
+    """Free or paid, separately for the voice and the pictures."""
+    ep = Episode(a.episode); want = {w: getattr(a, w) for w in CHOICES if getattr(a, w)}
+    if not want:
+        die("say --voice free|paid, --pictures free|paid, or both")
+    if not a.said.strip():
+        die(f"--said needs {OWNER}'s own words")
+    for w, v in want.items():
+        st = ep.state(CHOICES[w])["status"]
+        if v != ep.mode(w) and st in ("in_progress", "waiting_approval", "approved"):
+            die(f"{w} is already '{ep.mode(w)}' and '{CHOICES[w]}' is {st.replace('_', ' ')}. Reopen '{CHOICES[w]}' first; nothing already made is deleted")
+    ep.m["choices"].update(want)
+    ep.m["choices"].setdefault("said", []).append(dict(want, at=now(), said=a.said)); ep.save()
+    print("Chosen: " + ", ".join(f"{w} {v}" for w, v in want.items()))
+    if "voice" in want and os.path.exists(ep.p("audio", "voice-input.json")):
+        print("Run voice-plan again.")
+    if "pictures" in want and os.path.exists(ep.p("03-shot-list.json")):
+        print("Run plan-shots again: --keep holds the prompts, --fresh starts over.")
 
 def log_decision(ep, doubt, choice, why):
     path, clean = ep.p("decisions.md"), lambda s: " ".join(s.split()).replace("|", "/")
@@ -555,6 +614,16 @@ def fact_problems(ep):
             out.append(f"claim {c.get('id', '?')}: {v} not done yet: {c.get('note', '')}")
     return out
 
+def voice_prefix(ep):
+    """Free and paid takes have their own file names, so changing the choice never overwrites a paid take."""
+    return "FreeVoice_" if ep.mode("voice") == "free" else "Voice_"
+
+def voice_input(ep):
+    vi = load(ep.p("audio", "voice-input.json"))
+    if any(s["file"] != f"audio/{voice_prefix(ep)}{s['scene']:02d}.mp3" for s in vi["scenes"]):
+        die("voice-input.json was made for the other choice of voice. Run voice-plan again")
+    return vi
+
 def cmd_voice_plan(a):
     ep = Episode(a.episode); scenes = parse_script(ep)
     problems = script_problems(ep, scenes)
@@ -562,7 +631,7 @@ def cmd_voice_plan(a):
     for s in scenes:
         print(f"  scene {s['scene']:>2}  {s['characters']:>5} characters  {s['title']}")
     print(f"  total     {total:>5} characters")
-    if a.remaining is not None:
+    if a.remaining is not None and ep.mode("voice") != "free":
         done = sum(s["characters"] for s in scenes if f"voice:{s['scene']:02d}" in ep.gens()["items"])
         need = total - done
         print(f"  still to make {need}, the voice tool has {a.remaining}: " + ("fits" if need <= a.remaining else f"SHORT BY {need - a.remaining}"))
@@ -570,8 +639,10 @@ def cmd_voice_plan(a):
         die("fix the script first:\n  - " + "\n  - ".join(problems))
     for s in scenes:
         s.pop("silence_misplaced")
-        s["file"] = f"audio/Voice_{s['scene']:02d}.mp3"
+        s["file"] = f"audio/{voice_prefix(ep)}{s['scene']:02d}.mp3"
     voice = {k: v for k, v in CFG["voice"].items() if k not in ("monthly_characters",)}
+    if ep.mode("voice") == "free":
+        voice = dict(CFG["free_voice"]["voices"].get(ep.m["language"], {}), provider="free")
     save(ep.p("audio", "voice-input.json"), {"voice": voice, "characters": total, "scenes": scenes})
     print("Wrote audio/voice-input.json")
 
@@ -589,7 +660,7 @@ def probe(path):
     die(f"cannot measure media length. Install ffmpeg: {install_hint()}")
 
 def cmd_timings(a):
-    ep = Episode(a.episode); vi = load(ep.p("audio", "voice-input.json"))
+    ep = Episode(a.episode); vi = voice_input(ep)
     t, rows = 0.0, []
     for s in vi["scenes"]:
         f = ep.p(s["file"])
@@ -609,12 +680,12 @@ def cmd_timings(a):
 def letters(i):
     return chr(65 + i) if i < 26 else letters(i // 26 - 1) + letters(i % 26)
 
-def build_shots(timings, seconds):
+def build_shots(timings, seconds, source="ai"):
     """Cut every scene into shots that cover all of its audio. Clip tools sell whole seconds, so each scene's
     clips add up to its audio rounded up to the next second, and only the last one is trimmed. In stills mode
     the same cuts are used, but no clip is made."""
     c, shots = CFG["clip"], []
-    first_camera = next(iter(c["camera_styles"]), "Static")
+    first_camera = "Dolly In" if source == "photo" else next(iter(c["camera_styles"]), "Static")
     for sc in timings["scenes"]:
         total = max(math.ceil(sc["length"] - 1e-6), c["min_seconds"])
         n = min(math.ceil(total / seconds - 1e-9), total // c["min_seconds"])
@@ -624,7 +695,7 @@ def build_shots(timings, seconds):
             clip = total // n + (1 if i < total % n else 0)
             length = clip if i < n - 1 else sc["length"] - pos
             shots.append({"id": f"{sc['scene']}{letters(i)}", "scene": sc["scene"], "start": round(sc["start"] + pos, 3),
-                          "length": round(length, 3), "clip_seconds": 0 if STILLS else clip, "source": "ai",
+                          "length": round(length, 3), "clip_seconds": 0 if STILLS else clip, "source": source,
                           "camera": first_camera, "prompt": "", "clip_prompt": "", "on_screen_text": ""})
             pos += clip
     return shots
@@ -636,9 +707,16 @@ def plan_cost(shots):
     return {"shots": len(shots), "images": len(ai), "clips": sum(1 for s in ai if s["clip_seconds"]), "clip_seconds": secs,
             "expected": clips + len(ai) * CFG["image"]["cost_expected"], "quoted": clips + len(ai) * CFG["image"]["cost_quoted"]}
 
+def source_of(ep):
+    return "photo" if ep.mode("pictures") == "free" else "ai"
+
 def cmd_compare(a):
     ep = Episode(a.episode); t = load(ep.p("audio", "voice-timings.json"))
     print(f"  audio is {t['total']:.1f} s. Pictures always cover all of it.")
+    if ep.mode("pictures") == "free":
+        for sec in (6, 8, 10):
+            print(f"  about {sec} s: {len(build_shots(t, sec, 'photo'))} photos to find, 0 credits")
+        return
     print(f"  {'shot length':14}{'shots':>6}{'clip seconds':>14}{'credits':>9}")
     for sec in (6, 8, 10):
         c = plan_cost(build_shots(t, sec))
@@ -651,13 +729,14 @@ def cmd_plan_shots(a):
     if ep.state("shots")["status"] == "approved":
         die("the shot plan is approved. Reopen 'shots' first.")
     t = load(ep.p("audio", "voice-timings.json"))
-    shots = build_shots(t, a.seconds)
+    shots = build_shots(t, a.seconds, source_of(ep))
     if a.keep:
         old = {s["id"]: s for s in ep.shots()["shots"]}
         for s in shots:
             for k in ("source", "camera", "prompt", "clip_prompt", "on_screen_text"):
                 if s["id"] in old:
-                    s[k] = old[s["id"]].get(k, s[k])
+                    if k != "source" or old[s["id"]].get(k) == "manual":
+                        s[k] = old[s["id"]].get(k, s[k])
     elif os.path.exists(ep.p("03-shot-list.json")) and any(s["prompt"] for s in ep.shots()["shots"]) and not a.fresh:
         die("a shot list with prompts already exists. Use --keep to retime it or --fresh to replace it.")
     save(ep.p("03-shot-list.json"), {"shot_seconds": a.seconds, "visual_mode": "stills" if STILLS else "clips", "shots": shots})
@@ -679,9 +758,11 @@ def shot_problems(ep):
         if abs(s["start"] - pos) > 0.05:
             out.append(f"shot {s['id']} starts at {s['start']}s, expected {pos:.2f}s")
         pos = s["start"] + s["length"]
-        if s["source"] not in ("ai", "leonardo", "manual"):
-            out.append(f"shot {s['id']}: source must be ai or manual")
-        if not s["prompt"].strip() and is_ai(s):
+        if s["source"] != "manual" and (is_ai(s) if source_of(ep) == "photo" else not is_ai(s)):
+            out.append(f"shot {s['id']}: source must be {source_of(ep)} or manual")
+        elif s["source"] not in ("ai", "leonardo", "photo", "manual"):
+            out.append(f"shot {s['id']}: source must be {source_of(ep)} or manual")
+        if not s["prompt"].strip() and s["source"] != "manual":
             out.append(f"shot {s['id']} has no prompt")
         if STILLS:
             continue
@@ -690,6 +771,10 @@ def shot_problems(ep):
         if s["clip_seconds"]:
             if s["clip_seconds"] != int(s["clip_seconds"]) or not c["min_seconds"] <= s["clip_seconds"] <= c["max_seconds"]:
                 out.append(f"shot {s['id']}: clip_seconds must be a whole number from {c['min_seconds']} to {c['max_seconds']}")
+            if s["source"] == "photo":
+                if s["camera"] not in MOVES:
+                    out.append(f"shot {s['id']}: a photo can only move with {', '.join(MOVES)}")
+                continue
             if not s["clip_prompt"].strip() and is_ai(s):
                 out.append(f"shot {s['id']} has a clip but no clip_prompt")
             if s["camera"] not in c["camera_styles"]:
@@ -708,6 +793,12 @@ def join_prompt(text, c):
 
 def dest(kind, sid):
     return {"voice": f"audio/Voice_{sid}.mp3", "image": f"images/Scene_{sid}.jpg", "clip": f"clips/Clip_{sid}.mp4"}[kind]
+
+def media(kind, s):
+    """The file of a shot. Photos have their own names, so changing the choice never overwrites a paid picture."""
+    if s["source"] == "photo":
+        return f"images/Photo_{s['id']}.jpg" if kind == "image" else f"clips/PhotoClip_{s['id']}.mp4"
+    return dest(kind, s["id"])
 
 def tool_name(c, default):
     if c["provider"] in ("manual", "other"):
@@ -760,6 +851,8 @@ def next_batch(ep, a):
     items = ep.gens()["items"]; kind = a.kind
     gate = {"voice": "voice_sample", "image": "images", "clip": "clips"}[kind]
     ep.require_open(gate)
+    if ep.mode("voice" if kind == "voice" else "pictures") == "free":
+        die(f"this episode uses free {'voice. Run free-voice' if kind == 'voice' else 'pictures. Use the photo and photo-clips commands'} instead")
     pending = [k for k, i in items.items() if i["status"] == "submitted"]
     if pending:
         die("wait for these first and record their result: " + ", ".join(pending))
@@ -783,7 +876,7 @@ def next_batch(ep, a):
     out = []
     if kind == "voice":
         sample_ok = ep.state("voice_sample")["status"] == "approved"
-        for s in load(ep.p("audio", "voice-input.json"))["scenes"]:
+        for s in voice_input(ep)["scenes"]:
             sid = f"{s['scene']:02d}"
             if wanted(sid) and (sample_ok or s["scene"] == 1):
                 tool, req = voice_request(s)
@@ -908,18 +1001,22 @@ def cmd_fetch(a):
     sys.exit(1 if bad else 0)
 
 def missing_media(ep, kind):
-    out, items = [], ep.gens()["items"]
+    out, items, photos = [], ep.gens()["items"], load(ep.p("photos.json"), {})
     for s in ep.shots()["shots"]:
         if kind == "image" and s["source"] == "manual":
             continue
         if kind == "clip" and not s["clip_seconds"] and s["source"] != "manual":
             continue
-        if not os.path.exists(ep.p(dest(kind, s["id"]))):
-            out.append(f"{dest(kind, s['id'])} is missing")
+        if not os.path.exists(ep.p(media(kind, s))):
+            out.append(f"{media(kind, s)} is missing")
         elif is_ai(s) and items.get(key_of(kind, s["id"]), {}).get("status") != "complete":
             out.append(f"{kind} {s['id']} is not recorded as complete")
+        elif s["source"] == "photo" and s["id"] not in photos:
+            out.append(f"photo {s['id']} has no source or licence on record. Add it with the photo command")
+        elif s["source"] == "photo" and kind == "clip" and photos[s["id"]].get("clip") != clip_key(s, photos[s["id"]]):
+            out.append(f"clip {s['id']} is older than its photo, camera or length. Run photo-clips again")
         elif kind == "clip":
-            d = probe(ep.p(dest(kind, s["id"])))
+            d = probe(ep.p(media(kind, s)))
             if d < s["length"] - 0.25:
                 out.append(f"clip {s['id']} is {d:.1f}s but its audio runs {s['length']:.1f}s")
             if s["source"] == "manual":
@@ -936,11 +1033,178 @@ def voice_problems(ep):
         out.append("voice-timings.json does not match the scenes in the script. Run voice-plan and timings again")
     for s in t["scenes"]:
         f = ep.p(s["file"])
-        if not os.path.exists(f):
+        if s["file"] != f"audio/{voice_prefix(ep)}{s['scene']:02d}.mp3":
+            out.append(f"scene {s['scene']} was measured from the other choice of voice. Run voice-plan and timings again")
+        elif not os.path.exists(f):
             out.append(f"{s['file']} is missing")
         elif abs(probe(f) - s["audio"]) > 0.05:
             out.append(f"{s['file']} changed after it was measured. Run timings again")
     return out
+
+
+# ---------- the free route: a local voice and real photos ----------
+MOVES = ("Dolly In", "Dolly Out", "Dolly Left", "Dolly Right", "Pan Left", "Pan Right", "Tilt Up")
+
+def free_home():
+    return os.path.expanduser(CFG["free_voice"]["home"])
+
+def free_python():
+    return os.path.join(free_home(), "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+
+def free_ready():
+    return os.path.exists(free_python()) and all(os.path.exists(os.path.join(free_home(), f)) for f in CFG["free_voice"]["models"])
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+def cmd_free_setup(a):
+    """Install the free voice once: its own Python environment and the Kokoro model (about 350 MB)."""
+    fv, home = CFG["free_voice"], free_home()
+    if not shutil.which("ffmpeg"):
+        die(f"ffmpeg is not installed. Run: {install_hint()}")
+    check = "import sys; sys.exit(not (3, 10) <= sys.version_info[:2] <= (3, 14))"
+    names = [sys.executable] + [shutil.which(n) for n in ("python3", "python", "python3.13", "python3.12", "python3.11", "python3.10", "python3.14")]
+    py = next((p for p in names if p and not subprocess.run([p, "-c", check], capture_output=True).returncode), None)
+    if not py:
+        die("the free voice needs Python 3.10 to 3.14. Get it from python.org/downloads, then run this again")
+    os.makedirs(home, exist_ok=True)
+    print("installing the voice engine", flush=True)
+    if subprocess.run([py, "-m", "venv", os.path.join(home, "env")]).returncode or \
+            subprocess.run([free_python(), "-m", "pip", "install", "-q", "--disable-pip-version-check"] + fv["packages"]).returncode:
+        die("could not install the voice packages")
+    for name, want in fv["models"].items():
+        out = os.path.join(home, name)
+        if os.path.exists(out) and sha256(out) == want:
+            print("have   ", name); continue
+        print("getting", name, flush=True)
+        try:
+            with urllib.request.urlopen(fv["models_url"] + name, timeout=120) as r, open(out + ".part", "wb") as f:
+                shutil.copyfileobj(r, f)
+        except OSError as e:
+            die(f"{name} did not download: {str(e)[:160]}. Run free-setup again")
+        if sha256(out + ".part") != want:
+            die(f"{name} did not download correctly. Run free-setup again")
+        os.replace(out + ".part", out)
+    print("The free voice is ready.")
+
+def loudness(path):
+    r = subprocess.run(["ffmpeg", "-nostats", "-i", path, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
+    return float(found[-1]) if found else None
+
+def cmd_free_voice(a):
+    """Make the narration on this computer. Only Scene 1 until the sample is approved."""
+    ep = Episode(a.episode); ep.require_open("voice_sample"); fv = CFG["free_voice"]
+    if ep.mode("voice") != "free":
+        die("this episode does not use the free voice. Change it with choose")
+    if ep.state("voice")["status"] == "approved":
+        die("the voiceover is approved. Reopen 'voice' first")
+    if ep.m["language"] not in fv["voices"]:
+        die(f"there is no free voice for '{ep.m['language']}'. There is one for: {', '.join(fv['voices'])}")
+    if not free_ready():
+        die(f"the free voice is not installed. Run once: {CMD} free-setup")
+    sample_ok = ep.state("voice_sample")["status"] == "approved"
+    todo = [s for s in voice_input(ep)["scenes"] if (not a.only or s["scene"] == a.only) and (sample_ok or s["scene"] == 1)]
+    if not todo:
+        die(f"no scene {a.only}" if sample_ok else f"only Scene 1 until {OWNER} approves the sample")
+    with tempfile.TemporaryDirectory() as tmp:
+        wavs = [os.path.join(tmp, f"{s['scene']}.wav") for s in todo]
+        job = {"models": free_home(), "pause": fv["pause"], "breath": fv["breath"],
+               "items": [dict(fv["voices"][ep.m["language"]], text=s["text"], out=w, speed=fv["speed"], slow_speed=fv["slow_speed"]) for s, w in zip(todo, wavs)]}
+        r = subprocess.run([free_python(), os.path.join(STUDIO, "free_voice.py")], input=json.dumps(job).encode("utf-8"), capture_output=True)
+        if r.returncode:
+            die("the free voice failed: " + r.stderr.decode("utf-8", "replace").strip()[-400:])
+        for s, w in zip(todo, wavs):
+            level = loudness(w)
+            gain = fv["lufs"] - level if level is not None and level > -60 else 0
+            run_ff(["-i", w, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=0", "-ar", "44100", "-ac", "1", "-b:a", "128k", ep.p(s["file"])])
+            print(f"saved {s['file']}  {probe(ep.p(s['file'])):.1f}s")
+
+def photo_source_problem(page, licence):
+    if licence in ("Supplied by owner", f"Supplied by {OWNER}"):
+        return ""
+    sites = CFG["photos"]["sites"]; u = urlparse(page); host = u.hostname or ""
+    host = host[4:] if host.startswith("www.") else host
+    if u.scheme != "https" or host not in sites or not u.path.startswith(sites[host]["path"]):
+        return "--page must be the photo's own page: " + " or ".join("https://" + h + v["path"] + "..." for h, v in sites.items())
+    if licence not in sites[host]["licences"]:
+        return f"licence '{licence}' is not allowed from {host}. Allowed: {', '.join(sites[host]['licences'])}. Pick another photo"
+    return ""
+
+def cmd_photo(a):
+    """File one downloaded photo for a shot: keep the original, crop it to 16:9, give it the shared look, log its licence."""
+    ep = Episode(a.episode); ep.require_open("images")
+    s = next((s for s in ep.shots()["shots"] if s["id"] == a.id), None)
+    if not s or s["source"] != "photo":
+        die(f"{a.id} is not a photo shot in this episode")
+    if ep.state("images")["status"] == "approved":
+        die("the images are approved. Reopen 'images' first")
+    bad = photo_source_problem(a.page, a.licence)
+    if bad:
+        die(bad)
+    if not os.path.isfile(a.file):
+        die(f"{a.file} does not exist")
+    try:
+        fx, fy = (float(x) for x in a.focus.split(","))
+    except ValueError:
+        fx = fy = -1
+    if not (0 <= fx <= 1 and 0 <= fy <= 1 and a.zoom >= 1 and 0.3 <= a.brighten <= 3):
+        die("--focus is two numbers from 0 to 1 such as 0.5,0.4; --zoom is 1 or more; --brighten is 0.3 to 3")
+    ph = CFG["photos"]
+    with tempfile.TemporaryDirectory() as tmp:
+        flat = os.path.join(tmp, "flat.png")
+        run_ff(["-i", a.file, "-frames:v", "1", flat])
+        with open(flat, "rb") as f:
+            w, h = struct.unpack(">II", f.read(24)[16:])
+        cw = min(w, h * 16 / 9) / a.zoom; ch = cw * 9 / 16
+        if cw < ph["min_width"]:
+            die(f"only {cw:.0f} pixels wide after the crop; it needs {ph['min_width']}. Find a larger copy")
+        x, y = min(max(fx * w - cw / 2, 0), w - cw), min(max(fy * h - ch / 2, 0), h - ch)
+        run_ff(["-i", flat, "-vf", f"crop={int(cw)}:{int(ch)}:{int(x)}:{int(y)},scale=3840:2160:flags=lanczos,setsar=1,eq=gamma={a.brighten}" + ("," + ph["look"] if ph["look"] else ""),
+                "-frames:v", "1", "-q:v", "2", "-pix_fmt", "yuvj420p", ep.p(media("image", s))])
+    if cw < 1920:
+        print(f"  note: {cw:.0f} pixels wide, so it will look a little soft")
+    os.makedirs(ep.p("photos"), exist_ok=True)
+    keep = f"photos/{a.id}_{os.path.basename(a.file)}"
+    if os.path.abspath(a.file) != os.path.abspath(ep.p(keep)):
+        shutil.copyfile(a.file, ep.p(keep))
+    photos = load(ep.p("photos.json"), {})
+    photos[a.id] = {"original": keep, "page": a.page, "by": a.by, "licence": a.licence, "added": now(),
+                    "focus": [round((fx * w - x) / cw, 3), round((fy * h - y) / ch, 3)]}
+    save(ep.p("photos.json"), photos)
+    with open(ep.p("photos", "CREDITS.txt"), "w", encoding="utf-8") as f:
+        f.writelines(f"{k}: {p['by']}, {p['licence']}" + (f", {p['page']}" if p["page"] else "") + "\n" for k, p in photos.items())
+    print("saved", media("image", s))
+
+def clip_key(s, photo):
+    return f"{photo['added']} {photo['focus']} {s['camera']} {s['clip_seconds']}"
+
+def cmd_photo_clips(a):
+    """Turn every approved photo into a moving clip as long as its shot."""
+    ep = Episode(a.episode); ep.require_open("clips"); photos = load(ep.p("photos.json"))
+    if ep.state("clips")["status"] == "approved":
+        die("the clips are approved. Reopen 'clips' first")
+    for s in ep.shots()["shots"]:
+        if s["source"] != "photo" or (a.only and s["id"] != a.only):
+            continue
+        ph = photos.get(s["id"]); out = ep.p(media("clip", s))
+        if not ph:
+            die(f"shot {s['id']} has no photo yet")
+        if os.path.exists(out) and ph.get("clip") == clip_key(s, ph):
+            continue
+        n = round(s["clip_seconds"] * FPS); t = f"on/{n - 1}"; deep = min(0.025 * s["clip_seconds"], 0.2)
+        fx, fy = (min(max(v, 0), 1) for v in ph["focus"])
+        move = s["camera"].replace("Pan", "Dolly")
+        z, x, y = {"Dolly In": (f"1+{deep}*{t}", fx, fy), "Dolly Out": (f"{1 + deep}-{deep}*{t}", fx, fy),
+                   "Dolly Left": ("1.14", f"(1-{t})", fy), "Dolly Right": ("1.14", t, fy), "Tilt Up": ("1.14", fx, f"(1-{t})")}[move]
+        run_ff(["-i", ep.p(media("image", s)), "-vf", f"scale=5760:3240,zoompan=z='{z}':x='(iw-iw/zoom)*{x}':y='(ih-ih/zoom)*{y}':d={n}:s=1920x1080:fps={FPS},vignette=PI/5,setsar=1",
+                "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
+        ph["clip"] = clip_key(s, ph); save(ep.p("photos.json"), photos)
+        print("saved", media("clip", s), flush=True)
 
 
 # ---------- quality review ----------
@@ -951,7 +1215,7 @@ def cmd_review_sheet(a):
     if not shutil.which("ffmpeg"):
         die(f"ffmpeg is not installed ({install_hint()}). Review the files one by one instead")
     ep = Episode(a.episode); kind = a.kind[:-1]; want = set(a.only.split(",")) if a.only else None
-    shots = [s for s in ep.shots()["shots"] if (not want or s["id"] in want) and os.path.exists(ep.p(dest(kind, s["id"])))]
+    shots = [s for s in ep.shots()["shots"] if (not want or s["id"] in want) and os.path.exists(ep.p(media(kind, s)))]
     if not shots:
         die(f"no {a.kind} to review")
     os.makedirs(ep.p("reviews"), exist_ok=True)
@@ -962,7 +1226,7 @@ def cmd_review_sheet(a):
             i = 0
             for s in part:
                 for t in ((0.1, s["length"] / 2, max(s["length"] - 0.25, 0.1)) if kind == "clip" else (0,)):
-                    run_ff((["-ss", f"{t:.2f}"] if kind == "clip" else []) + ["-i", ep.p(dest(kind, s["id"])), "-frames:v", "1", "-vf", "scale=640:366,setsar=1", os.path.join(tmp, f"{i:03d}.jpg")]); i += 1
+                    run_ff((["-ss", f"{t:.2f}"] if kind == "clip" else []) + ["-i", ep.p(media(kind, s)), "-frames:v", "1", "-vf", "scale=640:366,setsar=1", os.path.join(tmp, f"{i:03d}.jpg")]); i += 1
             run_ff(["-i", os.path.join(tmp, "%03d.jpg"), "-vf", f"tile=3x{math.ceil(i / 3)}:padding=4", "-frames:v", "1", out])
         ids = [s["id"] for s in part]
         rows = ids if kind == "clip" else [" ".join(ids[r:r + 3]) for r in range(0, len(ids), 3)]
@@ -983,7 +1247,7 @@ def review_problems(ep, sid):
         v = r.get(s["id"], {})
         if v.get("verdict") not in ("pass", "fix", "ask", "accepted"):
             out.append(f"{s['id']} has no verdict in reviews/{name}.json"); continue
-        f = ep.p(dest(name[:-1], s["id"])) if name != "prompts" else None
+        f = ep.p(media(name[:-1], s)) if name != "prompts" else None
         if f and os.path.exists(f) and os.path.getmtime(f) > when:
             out.append(f"{s['id']} was remade after the review. Review it again")
         elif v["verdict"] == "fix":
@@ -1080,9 +1344,9 @@ def make_plan(ep):
     rows = []
     for s in shots:
         if STILLS and s["source"] != "manual":
-            parts = [{"type": "image", "file": f"{root}/{dest('image', s['id'])}", "duration": s["length"], "motion": "slow zoom in"}]
+            parts = [{"type": "image", "file": f"{root}/{media('image', s)}", "duration": s["length"], "motion": "slow zoom in"}]
         else:
-            parts = [{"type": "video", "file": f"{root}/{dest('clip', s['id'])}", "duration": s["length"], "mute": True}]
+            parts = [{"type": "video", "file": f"{root}/{media('clip', s)}", "duration": s["length"], "mute": True}]
         rows.append({"shot": s["id"], "scene": s["scene"], "start": s["start"], "length": s["length"], "parts": parts, "on_screen_text": s.get("on_screen_text", "")})
     fill = ("Each shot is its picture with a slow zoom for the duration given." if STILLS else
             "Each shot is its video, trimmed to the duration given. If a clip is a few frames short, slow it slightly. Never fill with a still image.")
@@ -1195,7 +1459,8 @@ def cmd_doctor(a):
                 print(f"  BAD      stages.disabled has '{sid}', which cannot be turned off"); ok = False
         if CFG["image"]["provider"] == "leonardo" and not CFG["download_hosts"]:
             print("  NOTE     download_hosts is empty, so fetch will skip every link. Add e.g. leonardo.ai")
-    for sk in sorted({s["skill"] for s in STEPS if s["skill"]} | {"studio-orchestrator", "doubt-clearer"}):
+    print("  free     " + ("free voice installed" if free_ready() else f"free voice not installed (only needed for free episodes): {CMD} free-setup"))
+    for sk in sorted({k for s in STEPS for k in (s["skill"], s.get("free_skill")) if k} | {"studio-orchestrator", "doubt-clearer"}):
         if not os.path.exists(os.path.join(STUDIO, "skills", sk, "SKILL.md")):
             print(f"  MISSING skill studio/skills/{sk}"); ok = False
     for s in STEPS:
@@ -1235,6 +1500,8 @@ def main():
     add("approve", cmd_approve, E, S, (("--said",), {"required": True}), help="record the owner's approval in their own words")
     add("reject", cmd_reject, E, S, (("--why",), {"required": True}), help="send a step back")
     add("reopen", cmd_reopen, E, S, (("--why",), {"required": True}), help="change an approved step; later steps become stale")
+    FP = {"choices": ["free", "paid"]}
+    add("choose", cmd_choose, E, (("--voice",), FP), (("--pictures",), FP), (("--said",), {"required": True}), help="free or paid voice and pictures, in the owner's words")
     add("decide", cmd_decide, E, (("doubt",), {}), (("--choice",), {"required": True}), (("--why",), {"required": True}), help="log a small decision")
     add("issue", cmd_issue, E, (("text",), {}), (("--close",), {"action": "store_true"}), help="note or close an open issue")
     add("voice-plan", cmd_voice_plan, E, (("--remaining",), {"type": int}), help="check the script and count characters")
@@ -1246,6 +1513,11 @@ def main():
     add("record", cmd_record, E, K, (("id",), {}), (("--status",), {"choices": ["submitted", "complete", "failed"], "required": True}), (("--generation-id",), {}),
         (("--asset-id",), {}), (("--url",), {}), (("--cost",), {"type": int}), (("--note",), {}), help="log a generation")
     add("fetch", cmd_fetch, E, help="download finished files")
+    add("free-setup", cmd_free_setup, help="install the free voice once (about 350 MB)")
+    add("free-voice", cmd_free_voice, E, (("--only",), {"type": int}), help="make the free narration on this computer")
+    add("photo", cmd_photo, E, (("id",), {}), (("--file",), {"required": True}), (("--page",), {"default": ""}), (("--by",), {"required": True}), (("--licence",), {"required": True}),
+        (("--focus",), {"default": "0.5,0.5"}), (("--zoom",), {"type": float, "default": 1.0}), (("--brighten",), {"type": float, "default": 1.0}), help="file one free photo for a shot")
+    add("photo-clips", cmd_photo_clips, E, (("--only",), {}), help="turn the photos into moving clips")
     add("review-sheet", cmd_review_sheet, E, (("kind",), {"choices": ["images", "clips"]}), (("--only",), {}), help="contact sheets for the reviewer")
     add("pauses", cmd_pauses, E, (("scene",), {"type": int}), help="word ends in one scene, to place a sound")
     add("gain", cmd_gain, (("measured",), {"type": float}), (("target",), {"type": float}), help="volume multiplier from measured and target LUFS")
@@ -1261,7 +1533,8 @@ def main():
     else:
         a.fn(a)
 
-CHANGES_STATE = {"start", "submit", "approve", "reject", "reopen", "claim", "release", "issue", "plan-shots", "next-batch", "decide"}
+CHANGES_STATE = {"start", "submit", "approve", "reject", "reopen", "claim", "release", "issue", "plan-shots", "next-batch", "decide",
+                 "choose", "free-voice", "photo", "photo-clips"}
 
 if __name__ == "__main__":
     main()

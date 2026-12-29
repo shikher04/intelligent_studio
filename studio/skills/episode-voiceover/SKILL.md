@@ -7,6 +7,18 @@ description: Stage 2 of the studio pipeline. Make one voice file per scene with 
 
 This runs before any picture is made. The tool, voice, model and number of takes come from `voice` in `studio.json`; keep them the same between episodes so the channel sounds the same.
 
+## If the owner chose the free voice
+
+`status` shows it. There is no balance, `next-batch`, `record` or `fetch`.
+
+1. Step `voice_sample`: `voice-plan <episode>`, then `free-voice <episode>`. It makes Scene 1 only. Submit. The owner listens.
+2. Step `voice`: `free-voice <episode>` makes every scene. Then `timings`, `music-cues.md` and submit, as in steps 2 to 4 below.
+3. Fixing a line: change the spelling in the script, then `voice-plan`, `free-voice <episode> --only 4`, `timings`. It costs nothing.
+4. Not installed? Tell the owner it is about 350 MB, then run `free-setup` once.
+5. Other voices: `free_voice.voices` in `studio.json` (Kokoro voice name and language).
+
+The rest of this page is for the channel's own voice tool.
+
 ## Step `voice_sample`
 
 1. Read the balance where the tool shows one (ElevenLabs: `account_get_usage`; remaining is `character_limit` minus `character_count`). Otherwise ask the owner.

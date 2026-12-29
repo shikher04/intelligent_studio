@@ -5,6 +5,8 @@ description: Stage 4 of the studio pipeline. Generate the approved images, then 
 
 # Asset generator
 
+This is for the channel's own picture tool. If the owner chose free pictures, use `free-photo-assets` instead.
+
 Two steps with an approval between them, because a clip costs many times more than an image: `images`, then `clips`. In `stills` mode there is no `clips` step.
 
 ## The loop, for both

@@ -7,6 +7,17 @@ description: Stage 3 of the studio pipeline. Cut each scene into shots that matc
 
 Read `studio.json` first: `visual_mode`, `brand.art_style`, `image`, `clip` and `visual_rules`.
 
+## If the owner chose free pictures
+
+`status` shows it. Every shot is then a real photo (`source` is `photo`) with a slow camera move, and nothing is paid.
+
+- `compare` shows how many photos each shot length needs. Suggest 8 to 10 seconds, so there are fewer to find.
+- `prompt`: in plain words, what the photo must show, the place and the year, and 2 or 3 search phrases. Think of what was really photographed.
+- `clip_prompt`: leave empty. `camera`: only Dolly In, Dolly Out, Dolly Left, Dolly Right or Tilt Up. Vary it.
+- In `03-image-prompts.md` list the shots and mark those where a true photo is unlikely. No character sheet and no cost.
+
+The rest of this page is for the channel's own picture tool.
+
 ## 1. Choose the shot plan with the owner
 
 **Every second of narration and silence has a picture under it.** In `clips` mode each shot is a moving clip as long as its audio; the studio refuses a shot list that breaks this. In `stills` mode each shot is one picture with a slow zoom.
