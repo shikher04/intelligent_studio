@@ -33,6 +33,8 @@ The engine keeps this safe: `start --agent` claims a step for one agent, every c
 | `episodes/<ep>/manifest.json` | Step states, which agent holds each step, approvals with the owner's words, credit cap. |
 | `episodes/<ep>/generations.json` | Every paid generation: ID, cost, result link. |
 | `episodes/<ep>/photos.json` | Free pictures only: every photo's source page, photographer, licence and crop. |
+| `studio/extras.py`, `reel_title.py` | Script reviews, subtitles, export check, topics, retention and Reels. |
+| `channel/` | The topic list and the lessons learned. Git-ignored. |
 | `studio/free_voice.py` | Runs the free voice inside its own Python environment, so the engine stays dependency-free. |
 | `episodes/<ep>/decisions.md` | Small choices the agent made without asking. |
 

@@ -91,8 +91,19 @@ Free photos suit subjects that were really photographed. You approve the list of
 | 7 YouTube text | title with thumbnail, description, tags |
 | 8 Short clips | the parts and captions for Reels / Shorts |
 | 9 Publish | you upload by hand |
+| 10 Review | a week later: one or two changes for next time |
 
-Steps 5 (music), 6, 7, 8 and 9 can be turned off for your channel.
+Steps 5 (music), 6, 7, 8, 9 and 10 can be turned off for your channel.
+
+**Also try saying:**
+
+> What should I make next?
+
+> Make the subtitles
+
+> Cut the Reels
+
+> Check the export
 
 **Two checks are never skipped:** an independent fact check of the script, and a full watch-through before you publish.
 

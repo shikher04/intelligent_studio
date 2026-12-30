@@ -35,6 +35,10 @@ Submit. The owner picks the angle.
 
 ## Step `script`
 
+Read `channel/learnings.md` first, if it exists. The order matters: openings, English, voiceover language, polish, fact check, length. The owner approves once, at the end.
+
+**0. Openings.** Write 3 to 5 different openings (the first 15 seconds, in English) to `02-hooks.md`, labelled A, B, C. Different ideas, not one idea reworded. The `hook-judge` agent scores them and picks one. Scene 1 must open with the pick, word for word. (Skip if `script_reviews` in `studio.json` leaves out `hooks`.)
+
 **1. English first**, in `02-script-en.md` (the working copy, also used for thumbnails and SEO). Structure: Hook (first 30 seconds), Story Build, Climax or Reveal, Takeaway, Call to action. Cover every ticked beat. Use the tone in `channel.tone`.
 
 **2. Then the voiceover language**, in `02-script-<lang>.md`. Write it to be spoken, not translated line by line. If the voiceover is English, this is the same file as step 1.
@@ -53,8 +57,10 @@ Spoken words only. [PAUSE] More spoken words. [BUILD SLOWLY] The next line.
 - If `voice.spell_out_numbers` is true, write numbers and years as words. Digits are misread.
 - Optional signature: end the scene before the climax with `[SILENCE 2]`. It must be the last thing in that scene.
 
-**3. Fact check, by someone else.** While writing, word any claim resting on one source as "reportedly" (or the equivalent in the voiceover language), and drop any figure you cannot support. Then hand the script to the `fact-checker` (`studio/agents/fact-checker.md`), a separate agent that did not write it. It writes `reviews/facts.json` and `02-factcheck.md`. Fix every `soften`, `fix` and `drop`, set `"done": true` on each, and have the changed lines checked again. `submit` refuses the script until this is done. If your app has no sub-agents, run the check as a separate pass that reads only the files the fact-checker lists, and tell the owner it was not independent.
+**3. Polish.** For any voiceover language other than English, the `language-polisher` agent writes `reviews/language.json`. Make each change and set `"done": true`, or keep your line with a reason in `kept` and set it done. (Skip if `script_reviews` leaves out `language`.)
 
-**4. Length.** If the voice tool has a monthly allowance, read what is left, then run `voice-plan <episode> --remaining <n>`. Fix what it flags. If the script does not fit, give the shortfall and the choices: shorten it, wait for the reset, or split across two months. Do not cut beats silently.
+**4. Fact check, by someone else.** Do this last: any later change to a script needs another check. While writing, word any claim resting on one source as "reportedly" (or the equivalent in the voiceover language), and drop any figure you cannot support. Then hand the script to the `fact-checker` (`studio/agents/fact-checker.md`), a separate agent that did not write it. It writes `reviews/facts.json` and `02-factcheck.md`. Fix every `soften`, `fix` and `drop`, set `"done": true` on each, and have the changed lines checked again. `submit` refuses the script until this is done. If your app has no sub-agents, run the check as a separate pass that reads only the files the fact-checker lists, and tell the owner it was not independent.
 
-Submit. The owner approves the script. Ask them to read the hook and the climax aloud once.
+**5. Length.** If the voice tool has a monthly allowance, read what is left, then run `voice-plan <episode> --remaining <n>`. Fix what it flags. If the script does not fit, give the shortfall and the choices: shorten it, wait for the reset, or split across two months. Do not cut beats silently.
+
+Submit. Tell the owner the picked opening and the runner-up in one line each, and anything the fact-checker changed. The owner approves the script. Ask them to read the hook and the climax aloud once.

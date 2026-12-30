@@ -23,6 +23,7 @@ After the rough cut is approved:
 1. Add each shot's `on_screen_text` in the style of `brand.on_screen_text`, clear of the captions.
 2. Add the music and effects from the approved `audio/sound-plan.json` (see `episode-sound-design`, "After approval"), if that step is on. Music sits well under the voice, and everything is silent in each silence.
 3. Turn on captions if the owner wants them, and check the names.
-4. The owner exports at 1080p to `final/Episode.mp4`. Submit.
+4. The owner exports at 1080p to `final/Episode.mp4`.
+5. Run `check-export <episode>`. It compares every shot with its clip and finds colours that broke in the export. The studio also refuses the submit if it finds any. Replace those clips in the editor and export again. Then submit.
 
 The owner must watch the whole export before anything is uploaded. Look for wrong names, wrong dates, period mistakes and leftover clip sound.

@@ -14,6 +14,9 @@ import argparse, contextlib, copy, datetime, glob, hashlib, json, math, os, re, 
 import urllib.request
 from urllib.parse import urlparse
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extras
+
 STUDIO = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(STUDIO)
 EPISODES = os.path.join(ROOT, "episodes")
@@ -91,6 +94,9 @@ DEFAULTS = {
     "photos": {"min_width": 1000, "look": "eq=saturation=0.55,colorbalance=rs=.05:bs=-.07:rm=.06:bm=-.08",
                "sites": {"unsplash.com": {"path": "/photos/", "licences": ["Unsplash License"]},
                          "commons.wikimedia.org": {"path": "/wiki/File:", "licences": ["Public domain", "CC0", "CC BY", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0"]}}},
+    "script_reviews": ["hooks", "language"],
+    "posting": {"days": [1, 2, 3], "every_days": 7, "time": ""},
+    "reels": {"colour": "#E8C468", "fonts": []},
     "batch_size": 6,
     "default_shot_seconds": 6,
     "auto_remakes_per_episode": 20,
@@ -1183,6 +1189,9 @@ def cmd_photo(a):
 def clip_key(s, photo):
     return f"{photo['added']} {photo['focus']} {s['camera']} {s['clip_seconds']}"
 
+# Standard TV colour. Some editors break the colours of full-range clips.
+TV = ("-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")
+
 def cmd_photo_clips(a):
     """Turn every approved photo into a moving clip as long as its shot."""
     ep = Episode(a.episode); ep.require_open("clips"); photos = load(ep.p("photos.json"))
@@ -1201,8 +1210,8 @@ def cmd_photo_clips(a):
         move = s["camera"].replace("Pan", "Dolly")
         z, x, y = {"Dolly In": (f"1+{deep}*{t}", fx, fy), "Dolly Out": (f"{1 + deep}-{deep}*{t}", fx, fy),
                    "Dolly Left": ("1.14", f"(1-{t})", fy), "Dolly Right": ("1.14", t, fy), "Tilt Up": ("1.14", fx, f"(1-{t})")}[move]
-        run_ff(["-i", ep.p(media("image", s)), "-vf", f"scale=5760:3240,zoompan=z='{z}':x='(iw-iw/zoom)*{x}':y='(ih-ih/zoom)*{y}':d={n}:s=1920x1080:fps={FPS},vignette=PI/5,setsar=1",
-                "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
+        run_ff(["-i", ep.p(media("image", s)), "-vf", f"scale=5760:3240,zoompan=z='{z}':x='(iw-iw/zoom)*{x}':y='(ih-ih/zoom)*{y}':d={n}:s=1920x1080:fps={FPS},vignette=PI/5,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setsar=1",
+                "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", *TV, "-movflags", "+faststart", out])
         ph["clip"] = clip_key(s, ph); save(ep.p("photos.json"), photos)
         print("saved", media("clip", s), flush=True)
 
@@ -1313,7 +1322,7 @@ def sound_problems(ep, need_files=False):
     return out
 
 def final_problems(ep):
-    return sound_problems(ep, need_files=True) if "sound" in BY_ID and "sound" not in DISABLED else []
+    return (sound_problems(ep, need_files=True) if "sound" in BY_ID and "sound" not in DISABLED else []) + extras.export_problems(ep)
 
 def cmd_pauses(a):
     """Word ends inside one scene's voice, in timeline seconds, to place a sound on a word."""
@@ -1379,8 +1388,8 @@ def cmd_assemble(a):
     local = lambda f: ep.p(*f[len(root):].split("/"))
     work = ep.p("final", ".segments"); os.makedirs(work, exist_ok=True)
     segs, pos = [], 0.0
-    enc = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-r", str(FPS)]
-    fit = "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1"
+    enc = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", str(FPS)]
+    fit = "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,scale=out_range=tv,setsar=1"
     for s in plan["shots"]:
         for i, part in enumerate(s["parts"]):
             frames = round((pos + part["duration"]) * FPS) - round(pos * FPS); pos += part["duration"]
@@ -1388,7 +1397,7 @@ def cmd_assemble(a):
                 continue
             out = os.path.join(work, f"{len(segs):03d}_{s['shot']}_{i}.mp4")
             if part["type"] == "image":
-                zoom = f"scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,zoompan=z='1+0.12*on/{max(frames - 1, 1)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS},setsar=1"
+                zoom = f"scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,zoompan=z='1+0.12*on/{max(frames - 1, 1)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS},scale=out_range=tv,setsar=1"
                 run_ff(["-loop", "1", "-i", local(part["file"]), "-vf", zoom, "-frames:v", str(frames)] + enc + [out])
             else:
                 run_ff(["-i", local(part["file"]), "-vf", f"fps={FPS},{fit},tpad=stop_mode=clone:stop_duration=1", "-frames:v", str(frames)] + enc + [out])
@@ -1474,7 +1483,7 @@ def cmd_doctor(a):
             print(f"  {t:9}" + ("skills up to date" if not old else f"skills out of date, run: {CMD} install-skills --agent {t}"))
     print("  result   " + ("ready" if ok else "fix the lines above"))
 
-CHECKS = {"script": lambda ep: script_problems(ep) + fact_problems(ep), "voice": voice_problems, "shots": shot_problems,
+CHECKS = {"script": lambda ep: script_problems(ep) + extras.script_reviews(ep) + fact_problems(ep), "seo": extras.seo_problems, "voice": voice_problems, "shots": shot_problems,
           "images": lambda ep: missing_media(ep, "image"), "clips": lambda ep: missing_media(ep, "clip"),
           "sound": sound_problems, "final": final_problems}
 
@@ -1525,6 +1534,7 @@ def main():
     add("assemble", cmd_assemble, E, help="rough cut with ffmpeg")
     add("install-skills", cmd_install_skills, (("--agent",), {"choices": list(AGENT_DIRS) + ["all"], "default": "claude"}), help="copy the skills where an agent app reads them")
     add("doctor", cmd_doctor, help="check tools, settings and skills")
+    extras.register(add, globals())
     a = ap.parse_args()
     ep_name = getattr(a, "episode", None)
     if a.cmd in CHANGES_STATE and ep_name and os.path.isdir(os.path.join(EPISODES, os.path.basename(ep_name))):

@@ -67,6 +67,13 @@ Before you submit `shots`, `images` or `clips`, get a review from the `quality-r
 
 Before you submit `sound`, the `sound-reviewer` checks `audio/sound-plan.json` the same way. Before you submit `script`, the `fact-checker` checks every claim; see `episode-script-writer`.
 
+Before you submit `script`, three agents work in this order: `hook-judge`, `language-polisher` (not for English), `fact-checker`. They run inside the step, so the owner still approves once. See `episode-script-writer`.
+
+## Outside an episode
+
+- "What should I make next?", a new idea, a calendar: the `topic-planner` skill.
+- `publish` approved: wait about a week, then the `review` step with `analytics-review`. Do not push the owner to do it sooner.
+
 ## Approvals
 
 - When the owner approves in the chat, run `approve <episode> <step> --said "<their exact words>"`, then carry on with the next step.

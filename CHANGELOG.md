@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+- Fixed: photo clips and rough cuts now use standard TV colour. Some editors broke the colours of the earlier full-range clips when exporting. For an episode made with 1.2.0, make the clips again before exporting.
+- `check-export` finds shots whose colours broke in the exported video, and the final step refuses them.
+- Script step: 3 to 5 openings scored by a `hook-judge`, and a `language-polisher` for voiceovers that are not in English. Turn either off with `script_reviews`.
+- `subtitles`: files in the voiceover language and English, timed to the pauses in the voice. The YouTube text step needs them.
+- `reels-plan` and `cut-reels`: vertical parts with a title, cut on scene boundaries.
+- `topics`: a scored list of ideas and a posting calendar, with a `topic-planner` skill.
+- New optional last step, `review`: `retention` matches the audience curve to the scenes, and lessons go to `channel/learnings.md`.
+
 ## 1.2.0
 - Free or paid, chosen by the owner for each episode, separately for voice and pictures (`choose`). The studio asks only when the channel has its own (non-manual) tool. Existing episodes are unchanged.
 - Free voice: Kokoro on this computer (`free-setup` once, then `free-voice`), in English, Hindi, Spanish, French, Italian and Portuguese.

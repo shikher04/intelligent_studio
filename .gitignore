@@ -2,6 +2,7 @@
 studio.json
 episodes/*
 !episodes/.gitkeep
+channel/
 # Copies made by install-skills
 .claude/skills/
 .claude/agents/

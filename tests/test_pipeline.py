@@ -64,6 +64,9 @@ class Studio:
         self.run("submit", "Ep1", step)
         self.run("approve", "Ep1", step, "--said", "looks good")
 
+    def hooks(self, text="Why does bread rise? Tiny living things are at work."):
+        self.write("reviews/hooks.json", {"pick": "A", "hooks": [{"id": i, "text": text if i == "A" else "x", "score": 7, "honest": True} for i in "ABC"]})
+
     def through_script(self):
         self.run("start", "Ep1", "angle")
         for f in ("01-intake.md", "01-facts.md", "01-angles.md"):
@@ -73,6 +76,7 @@ class Studio:
         self.write("02-script-en.md", SCRIPT)
         self.write("02-factcheck.md", "x")
         self.write("reviews/facts.json", {"claims": [{"id": 1, "claim": "yeast makes gas", "fact": "1", "verdict": "pass"}]})
+        self.hooks()
         self.approve("script")
 
     def close(self):
@@ -465,6 +469,114 @@ class FreeOrPaid(unittest.TestCase):
         s.run("assemble", "Ep1")
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", s.ep("final", "rough_cut.mp4")], capture_output=True, text=True)
         self.assertAlmostEqual(float(r.stdout), 13.6, delta=0.3)
+
+
+class ScriptReviews(unittest.TestCase):
+    def test_hooks_and_language_reviews(self):
+        s = Studio()
+        try:
+            s.run("setup", "--preset", "explainer-english", "--yes")
+            s.run("new", "Ep1", "--title", "Bread", "--lang", "es")
+            s.run("start", "Ep1", "angle")
+            for f in ("01-intake.md", "01-facts.md", "01-angles.md"):
+                s.write(f, "x")
+            s.approve("angle")
+            s.run("start", "Ep1", "script")
+            s.write("02-script-en.md", SCRIPT); s.write("02-script-es.md", SCRIPT); s.write("02-factcheck.md", "x")
+            s.write("reviews/facts.json", {"claims": [{"id": 1, "verdict": "pass"}]})
+            out = s.run("submit", "Ep1", "script", ok=False)
+            self.assertIn("3 to 5 openings", out); self.assertIn("language-polisher", out)
+            s.hooks("Bread is a food made of flour")
+            self.assertIn("does not open with the picked hook", s.run("submit", "Ep1", "script", ok=False))
+            s.hooks()
+            s.write("reviews/language.json", {"verdict": "changes", "lines": [{"scene": 1, "now": "..."}]})
+            self.assertIn("scene 1 not done yet", s.run("submit", "Ep1", "script", ok=False))
+            s.run("config", "set", "script_reviews", "[]")
+            s.run("submit", "Ep1", "script")
+        finally:
+            s.close()
+
+
+class TopicsAndNumbers(unittest.TestCase):
+    def setUp(self):
+        self.s = Studio()
+        self.s.run("setup", "--preset", "explainer-english", "--yes")
+
+    def tearDown(self):
+        self.s.close()
+
+    def test_topics_are_ranked_and_planned_on_posting_days(self):
+        import datetime
+        s = self.s; marks = lambda n: [x for k in ("hook", "demand", "sources", "visuals") for x in (f"--{k}", str(n))]
+        self.assertIn("all four marks", s.run("topics", "add", "Tea", "--hook", "3", ok=False))
+        s.run("topics", "add", "Tea", *marks(3)); s.run("topics", "add", "Salt", *marks(5)); s.run("topics", "add", "Silk", *marks(1))
+        self.assertIn("already on the list", s.run("topics", "add", "tea", *marks(2), ok=False))
+        out = s.run("topics", "list")
+        self.assertLess(out.index("Salt"), out.index("Tea")); self.assertIn("100/100", out)
+        s.run("topics", "plan", "--count", "2")
+        with open(os.path.join(s.dir, "channel", "topics.json"), encoding="utf-8") as f:
+            days = [datetime.date.fromisoformat(t["date"]) for t in json.load(f)["topics"] if t["date"]]
+        self.assertEqual(len(days), 2)
+        self.assertTrue(all(d.weekday() in (1, 2, 3) for d in days))
+        self.assertGreaterEqual(abs((days[0] - days[1]).days), 7)
+
+    def test_retention_is_matched_to_scenes(self):
+        s = self.s
+        s.run("new", "Ep1", "--title", "Bread"); s.write("02-script-en.md", SCRIPT)
+        s.write("audio/voice-timings.json", {"total": 100, "scenes": [{"scene": 1, "start": 0, "audio": 50, "length": 50, "gap_after": 0}, {"scene": 2, "start": 50, "audio": 50, "length": 50, "gap_after": 0}]})
+        s.write("curve.csv", "Video position (%),Absolute audience retention (%)\n0,100\n50,60\n100,20\n")
+        s.run("retention", "Ep1", "--csv", s.ep("curve.csv"))
+        r = s.read("reviews/retention.json")
+        self.assertEqual((r["at_half"], r["at_end"], r["scenes"][0]["lost"]), (60.0, 20.0, 40.0))
+        s.run("retention", "Ep1", "--points", "0:00=100,0:50=60,1:40=20")
+        self.assertEqual(s.read("reviews/retention.json")["at_half"], 60.0)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "needs ffmpeg")
+class SubtitlesReelsAndExport(unittest.TestCase):
+    def setUp(self):
+        s = self.s = Studio()
+        s.run("setup", "--preset", "history-hindi", "--yes")
+        s.run("new", "Ep1", "--title", "Bread", "--lang", "en")
+        s.write("02-script-en.md", "[SCENE 1] a\n[VOICEOVER]\nOne two three four. [PAUSE] Five six seven eight.\n[SCENE 2] b\n[VOICEOVER]\nNine ten eleven twelve.\n")
+        # three seconds of tone, one of silence, three of tone
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=7", "-af", "volume=0:enable='between(t,3,4)'", s.ep("audio", "Voice_01.mp3")], check=True)
+        s.tone("audio/Voice_02.mp3", 5)
+        s.write("audio/voice-timings.json", {"total": 12, "scenes": [{"scene": 1, "file": "audio/Voice_01.mp3", "start": 0, "audio": 7, "length": 7, "gap_after": 0},
+                                                                    {"scene": 2, "file": "audio/Voice_02.mp3", "start": 7, "audio": 5, "length": 5, "gap_after": 0}]})
+        s.write("03-shot-list.json", {"shots": [{"id": "1A", "scene": 1, "start": 0, "length": 7, "source": "ai"}, {"id": "2A", "scene": 2, "start": 7, "length": 5, "source": "ai"}]})
+        for sid, d in (("1A", 7), ("2A", 5)):
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"smptebars=s=320x180:r=30:d={d}", "-pix_fmt", "yuv420p", s.ep("clips", f"Clip_{sid}.mp4")], check=True)
+
+    def tearDown(self):
+        self.s.close()
+
+    def export(self, second=""):
+        s = self.s
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", s.ep("clips", "Clip_1A.mp4"), "-i", s.ep("clips", "Clip_2A.mp4"), "-f", "lavfi", "-i", "sine=d=12", "-filter_complex",
+                        f"[1:v]{second}setsar=1,format=yuv420p[b];[0:v]setsar=1,format=yuv420p[a];[a][b]concat=n=2:v=1[v]", "-map", "[v]", "-map", "2:a", "-pix_fmt", "yuv420p", s.ep("final", "Episode.mp4")], check=True)
+
+    def test_subtitles_break_on_the_pause(self):
+        self.s.run("subtitles", "Ep1")
+        with open(self.s.ep("final", "subtitles_en.srt"), encoding="utf-8") as f:
+            cues = f.read().strip().split("\n\n")
+        self.assertEqual(len(cues), 3)
+        self.assertRegex(cues[0], r"--> 00:00:0(2,9|3,0)")
+        self.assertRegex(cues[1], r"00:00:0(3,9|4,0)\d\d --> 00:00:0(6,9|7,0)")
+
+    def test_export_check_finds_broken_colours(self):
+        self.export()
+        self.assertIn("colours ok", self.s.run("check-export", "Ep1"))
+        # Y, U and V written out as red, green and blue
+        self.export("format=yuv444p,extractplanes=y+u+v[y][u][v];[y][u][v]mergeplanes=0x102000:gbrp,")
+        out = self.s.run("check-export", "Ep1", ok=False)
+        self.assertIn("shot 2A", out); self.assertNotIn("shot 1A", out)
+
+    def test_reels_cover_the_episode_once(self):
+        self.s.run("reels-plan", "Ep1", "--parts", "2", "--title", "Bread")
+        parts = self.s.read("final/reels_plan.json")["parts"]
+        self.assertEqual([(p["scenes"], p["start"], p["end"]) for p in parts], [([1, 1], 0, 7), ([2, 2], 7, 12)])
+        self.assertIn("is locked", self.s.run("cut-reels", "Ep1", ok=False))
 
 
 if __name__ == "__main__":

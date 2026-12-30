@@ -14,6 +14,7 @@
     {"id": "thumbnail", "stage": 6, "title": "Thumbnail", "skill": "thumbnail-caption-design", "needs": ["images"], "reads": ["02-script-en.md"], "writes": ["final/thumbnail.png"], "approve": "The thumbnail at phone size", "optional": true, "role": "packager"},
     {"id": "seo", "stage": 7, "title": "YouTube title, description and tags", "skill": "youtube-seo-package", "needs": ["final", "thumbnail"], "reads": ["01-facts.md", "audio/voice-timings.json"], "writes": ["07-seo.md"], "approve": "Title and thumbnail together, then the description", "optional": true, "role": "packager"},
     {"id": "reels", "stage": 8, "title": "Short vertical clips (Reels / Shorts)", "skill": "reels-carousel-optimization", "needs": ["final"], "reads": ["final/edit_plan.json"], "writes": ["08-reels.md"], "approve": "The parts, titles and captions", "optional": true, "role": "packager"},
-    {"id": "publish", "stage": 9, "title": "Upload and publish", "skill": "", "needs": ["seo", "reels"], "reads": ["07-seo.md", "08-reels.md"], "writes": ["09-publish.md"], "approve": "The owner uploads by hand; 09-publish.md records the links", "optional": true, "role": "owner"}
+    {"id": "publish", "stage": 9, "title": "Upload and publish", "skill": "", "needs": ["seo", "reels"], "reads": ["07-seo.md", "08-reels.md"], "writes": ["09-publish.md"], "approve": "The owner uploads by hand; 09-publish.md records the links", "optional": true, "role": "owner"},
+    {"id": "review", "stage": 10, "title": "What the numbers say", "skill": "analytics-review", "needs": ["publish"], "reads": ["09-publish.md", "audio/voice-timings.json"], "writes": ["10-analytics.md"], "approve": "The one or two changes for the next episode", "optional": true, "role": "packager"}
   ]
 }

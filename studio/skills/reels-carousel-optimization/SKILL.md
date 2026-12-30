@@ -12,7 +12,15 @@ Stage 8, step `reels`. Runs after the final video is approved. It reuses the fin
 - **Short video** (45-90 s): when the story has motion or the voiceover can be re-cut.
 - **Carousel** (5-8 slides): when the budget is tight (no new voice or video cost), and for "swipe for the reveal" stories.
 
-## Default: cut the episode into parts
+## Automatic parts (use this first)
+
+1. `reels-plan <episode> --parts 5 --title "Short title"` splits the video on scene boundaries into parts of even length. Show the owner the list. Titles can be changed in `final/reels_plan.json`.
+2. `cut-reels <episode> --only 1` makes the first part. The owner looks at it. Then `cut-reels <episode>` makes them all in `final/reels/`: 1080x1920, title and part number at the top, the whole picture on a blurred background, sound faded at the ends.
+3. `--source rough --layout square` uses the rough cut: a bigger picture, but no captions and no music.
+
+It only reads the 16:9 video. It refuses if editing changed the length or the export has wrong colours. Use the way below when the picture should fill the whole frame.
+
+## By hand: cut the episode into parts
 
 About 6 parts of 45 to 90 seconds, each ending on a scene boundary, one short per part. Take scene starts from the finished timeline, because edits move them.
 

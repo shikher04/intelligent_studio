@@ -21,6 +21,10 @@ Stage 7, step `seo`. Read `01-facts.md`, the approved script, `final/thumbnail.p
 - If the episode has `photos/CREDITS.txt`, end with "Photos:" and one line per photo: photographer, licence, link. CC BY photos require it.
 - Nothing that oversells or contradicts `01-facts.md`.
 
+## Subtitles
+
+Run `subtitles <episode>`. It writes `final/subtitles_<lang>.srt` and `final/subtitles_en.srt` from the approved script, timed to the voice. The studio refuses the submit without them. If it warns that the length changed, check a few lines against the export. The owner adds the files in YouTube Studio under Subtitles.
+
 ## Tags
 
 10-15, mixing broad category, specific topic, audience-intent terms, and terms in the voiceover language.

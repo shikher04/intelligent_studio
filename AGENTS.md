@@ -7,7 +7,7 @@ This folder is a faceless video studio. It turns a topic into a finished, fact-c
 1. If `studio.json` does not exist, follow `studio/skills/studio-setup/SKILL.md`.
 2. Otherwise follow `studio/skills/studio-orchestrator/SKILL.md`. It runs `python3 studio/pipeline.py status` and tells you which step and which skill come next (`python` instead of `python3` on Windows).
 3. Each step's skill is in `studio/skills/<skill>/SKILL.md`. If your app has loaded it as a skill, use that; otherwise read the file and follow it.
-4. Agents are in `studio/agents/`: `step-worker` (does one step handed over by the producer), `fact-checker`, `quality-reviewer` and `sound-reviewer`. Run them as separate sub-agents if your app can, so independent steps run in parallel and nobody checks their own work. If it cannot, play each role yourself in turn.
+4. Agents are in `studio/agents/`: `step-worker` (does one step handed over by the producer), `hook-judge`, `language-polisher`, `fact-checker`, `quality-reviewer` and `sound-reviewer`. Run them as separate sub-agents if your app can, so independent steps run in parallel and nobody checks their own work. If it cannot, play each role yourself in turn.
 
 ## What lives where
 
@@ -15,6 +15,7 @@ This folder is a faceless video studio. It turns a topic into a finished, fact-c
 - `studio/pipeline.py`: the engine. It holds the state, the approval gates and all timing and cost arithmetic. Never work these out yourself, and never edit `manifest.json` or `generations.json`.
 - `studio/stages.json`: the list of steps and what each must produce.
 - `episodes/<episode>/`: one episode's files.
+- `channel/`: the topic list and calendar (`topics` command) and `learnings.md`, the lessons from the numbers.
 
 ## Rules that always hold
 
